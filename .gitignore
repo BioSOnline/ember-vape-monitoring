@@ -73,3 +73,5 @@ blobs/
 .vscode/
 training_progress.json
 .keras/
+# Widget Preview related
+.widget_preview/
