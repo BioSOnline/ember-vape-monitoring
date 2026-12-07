@@ -20,7 +20,7 @@ class PuffEvent {
       id: json['id'] as String,
       userId: json['user_id'] as String,
       sessionId: json['session_id'] as String?,
-      detectedAt: DateTime.parse(json['detected_at'] as String),
+      detectedAt: DateTime.parse(json['detected_at'] as String).toLocal(),
       inputMode: json['input_mode'] as String,
       confidenceScore: json['confidence_score'] != null
           ? (json['confidence_score'] as num).toDouble()
@@ -33,7 +33,7 @@ class PuffEvent {
       'id': id,
       'user_id': userId,
       'session_id': sessionId,
-      'detected_at': detectedAt.toIso8601String(),
+      'detected_at': detectedAt.toUtc().toIso8601String(),
       'input_mode': inputMode,
       'confidence_score': confidenceScore,
     };

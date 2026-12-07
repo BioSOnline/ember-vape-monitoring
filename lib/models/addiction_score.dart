@@ -19,7 +19,7 @@ class AddictionScore {
     return AddictionScore(
       id: json['id'] as String,
       userId: json['user_id'] as String,
-      scoredAt: DateTime.parse(json['scored_at'] as String),
+      scoredAt: DateTime.parse(json['scored_at'] as String).toLocal(),
       level: json['level'] as String,
       scoreValue: (json['score_value'] as num).toDouble(),
       topFeature: json['top_feature'] as String,
@@ -30,7 +30,7 @@ class AddictionScore {
     return {
       'id': id,
       'user_id': userId,
-      'scored_at': scoredAt.toIso8601String(),
+      'scored_at': scoredAt.toUtc().toIso8601String(),
       'level': level,
       'score_value': scoreValue,
       'top_feature': topFeature,

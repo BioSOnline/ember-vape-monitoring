@@ -19,9 +19,9 @@ class Session {
     return Session(
       id: json['id'] as String,
       userId: json['user_id'] as String,
-      startedAt: DateTime.parse(json['started_at'] as String),
+      startedAt: DateTime.parse(json['started_at'] as String).toLocal(),
       endedAt: json['ended_at'] != null
-          ? DateTime.parse(json['ended_at'] as String)
+          ? DateTime.parse(json['ended_at'] as String).toLocal()
           : null,
       puffCount: json['puff_count'] as int? ?? 0,
       avgIntervalSec: json['avg_interval_sec'] != null
@@ -34,8 +34,8 @@ class Session {
     return {
       'id': id,
       'user_id': userId,
-      'started_at': startedAt.toIso8601String(),
-      'ended_at': endedAt?.toIso8601String(),
+      'started_at': startedAt.toUtc().toIso8601String(),
+      'ended_at': endedAt?.toUtc().toIso8601String(),
       'puff_count': puffCount,
       'avg_interval_sec': avgIntervalSec,
     };

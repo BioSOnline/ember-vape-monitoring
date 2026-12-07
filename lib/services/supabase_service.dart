@@ -184,8 +184,8 @@ class SupabaseService {
           .from('puff_events')
           .select()
           .eq('user_id', userId)
-          .gte('detected_at', startDate.toIso8601String())
-          .lte('detected_at', endDate.toIso8601String())
+          .gte('detected_at', startDate.toUtc().toIso8601String())
+          .lte('detected_at', endDate.toUtc().toIso8601String())
           .order('detected_at', ascending: false)
           .timeout(const Duration(seconds: 5));
 
@@ -208,8 +208,8 @@ class SupabaseService {
           .from('sessions')
           .select()
           .eq('user_id', userId)
-          .gte('started_at', startDate.toIso8601String())
-          .lte('started_at', endDate.toIso8601String())
+          .gte('started_at', startDate.toUtc().toIso8601String())
+          .lte('started_at', endDate.toUtc().toIso8601String())
           .order('started_at', ascending: false)
           .timeout(const Duration(seconds: 5));
 
@@ -268,8 +268,8 @@ class SupabaseService {
           .from('puff_events')
           .select('id')
           .eq('user_id', userId)
-          .gte('detected_at', startOfDay.toIso8601String())
-          .lt('detected_at', endOfDay.toIso8601String())
+          .gte('detected_at', startOfDay.toUtc().toIso8601String())
+          .lt('detected_at', endOfDay.toUtc().toIso8601String())
           .timeout(const Duration(seconds: 3));
 
       return (response as List).length;
