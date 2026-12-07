@@ -57,6 +57,10 @@ class DetectionScreen extends StatefulWidget {
 }
 
 class _DetectionScreenState extends State<DetectionScreen> {
+  static const int _requiredDwellMs = 450;
+  static const int _cooldownDurationMs = 600;
+  static const double _defaultConfidenceThreshold = 0.20;
+
   CameraController? _cameraController;
   final _service = SupabaseService();
   final _detectionService = PuffDetectionService();
@@ -87,6 +91,7 @@ class _DetectionScreenState extends State<DetectionScreen> {
 
   int _sessionPuffCount = 0;
   Session? _activeSession;
+  Future<Session?>? _creatingSessionFuture;
   final List<DateTime> _sessionPuffTimestamps = [];
   final List<SessionPuffRecord> _sessionPuffHistory = [];
   
@@ -107,18 +112,8 @@ class _DetectionScreenState extends State<DetectionScreen> {
       _cameraError = '';
     });
 
-    final userId = SupabaseConfig.currentUserId;
-    if (userId != null && _activeSession == null) {
-      final session = Session(
-        id: _uuid.v4(),
-        userId: userId,
-        startedAt: DateTime.now(),
-      );
-      _activeSession = await _service.createSession(session);
-    }
-
     await _detectionService.initialize();
-    _detectionService.confidenceThreshold = 0.22;
+    _detectionService.confidenceThreshold = _defaultConfidenceThreshold;
     _detectionService.targetDevice = 'both';
 
     final bool isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
@@ -237,9 +232,10 @@ class _DetectionScreenState extends State<DetectionScreen> {
     PuffGestureState nextState = _gestureState;
     double liveDwellSec = 0.0;
 
-    // 1. Evaluate Cooldown Expiry (600ms refractory window between distinct puffs)
+    // 1. Evaluate Cooldown Expiry (refractory window between distinct puffs)
     if (_gestureState == PuffGestureState.cooldown) {
-      if (_cooldownStartTime != null && now.difference(_cooldownStartTime!).inMilliseconds >= 600) {
+      if (_cooldownStartTime != null &&
+          now.difference(_cooldownStartTime!).inMilliseconds >= _cooldownDurationMs) {
         nextState = PuffGestureState.idle;
       }
     }
@@ -262,9 +258,8 @@ class _DetectionScreenState extends State<DetectionScreen> {
           final dwellMs = now.difference(_inhaleStartTime!).inMilliseconds;
           liveDwellSec = dwellMs / 1000.0;
 
-          // Snappy dwell time (450ms) to confirm intentional inhale without false resets
-          const int requiredDwellMs = 450;
-          if (dwellMs >= requiredDwellMs && !_puffLoggedForCurrentInhale) {
+          // Snappy dwell time to confirm intentional inhale without false resets
+          if (dwellMs >= _requiredDwellMs && !_puffLoggedForCurrentInhale) {
             nextState = PuffGestureState.confirmed;
             _puffLoggedForCurrentInhale = true;
             _currentInhaleDevice = best.className;
@@ -366,6 +361,19 @@ class _DetectionScreenState extends State<DetectionScreen> {
 
     // Store in Supabase database with exact timestamp when smoked
     if (userId != null) {
+      // Create the session lazily on first confirmed puff so 0-puff exits don't clutter history
+      if (_activeSession == null) {
+        _creatingSessionFuture ??= () async {
+          final newSession = Session(
+            id: _uuid.v4(),
+            userId: userId,
+            startedAt: puffTime,
+          );
+          return await _service.createSession(newSession) ?? newSession;
+        }();
+        _activeSession = await _creatingSessionFuture;
+      }
+
       final event = PuffEvent(
         id: eventId,
         userId: userId,
@@ -492,20 +500,20 @@ class _DetectionScreenState extends State<DetectionScreen> {
                 const Divider(color: Colors.white12, height: 1),
                 Expanded(
                   child: _sessionPuffHistory.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.history_toggle_off, size: 48, color: Colors.white24),
-                              SizedBox(height: 12),
-                              Text(
+                              const Icon(Icons.history_toggle_off, size: 48, color: Colors.white24),
+                              const SizedBox(height: 12),
+                              const Text(
                                 'No puffs recorded yet',
                                 style: TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600),
                               ),
-                              SizedBox(height: 6),
+                              const SizedBox(height: 6),
                               Text(
-                                'Bring vape or cigarette to lips for >= 0.55s to log a puff',
-                                style: TextStyle(color: Colors.white38, fontSize: 12),
+                                'Bring vape or cigarette to lips for >= ${(_requiredDwellMs / 1000).toStringAsFixed(2)}s to log a puff',
+                                style: const TextStyle(color: Colors.white38, fontSize: 12),
                               ),
                             ],
                           ),
@@ -802,7 +810,7 @@ class _DetectionScreenState extends State<DetectionScreen> {
                                         detections: detections,
                                         isPuffing: _gestureState == PuffGestureState.confirmed,
                                         gestureState: _gestureState,
-                                        inhaleProgress: (_currentInhaleDwellSeconds / 0.55).clamp(0.0, 1.0),
+                                        inhaleProgress: (_currentInhaleDwellSeconds / (_requiredDwellMs / 1000.0)).clamp(0.0, 1.0),
                                         isDebugOverlay: _isDebugOverlayEnabled,
                                       );
                                     },
@@ -1221,14 +1229,15 @@ class _DetectionScreenState extends State<DetectionScreen> {
         bannerColor = const Color(0xFFFFB300).withValues(alpha: 0.92);
         borderColor = const Color(0xFFFFB300);
         icon = Icons.face;
-        final pct = ((_currentInhaleDwellSeconds / 0.55) * 100).clamp(0, 100).toInt();
-        text = '👄 INHALING: $_currentInhaleDevice ($pct% • ${(_currentInhaleDwellSeconds * 1000).toInt()}ms/550ms)';
+        final dwellSec = _requiredDwellMs / 1000.0;
+        final pct = ((_currentInhaleDwellSeconds / dwellSec) * 100).clamp(0, 100).toInt();
+        text = '👄 INHALING: $_currentInhaleDevice ($pct% • ${(_currentInhaleDwellSeconds * 1000).toInt()}ms/${_requiredDwellMs}ms)';
         break;
       case PuffGestureState.cooldown:
         bannerColor = const Color(0xFF6C63FF).withValues(alpha: 0.90);
         borderColor = const Color(0xFF6C63FF);
         icon = Icons.hourglass_top_rounded;
-        text = '⏸️ Puff Stored • Cooldown (1.2s)';
+        text = '⏸️ Puff Stored • Cooldown (${(_cooldownDurationMs / 1000).toStringAsFixed(1)}s)';
         break;
       case PuffGestureState.idle:
         if (_currentDetections.isNotEmpty) {
