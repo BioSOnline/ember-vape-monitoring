@@ -88,8 +88,16 @@ class UserProfile {
   /// Dynamically calculated daily puff ceiling for today based on the active strategy
   int get effectiveDailyGoal => quitPlan.calculateCurrentDailyCeiling();
 
+  /// Dynamically calculated daily puff ceiling at a specific date (useful for deterministic checks)
+  int effectiveDailyGoalAt(DateTime atDate) =>
+      quitPlan.calculateCurrentDailyCeiling(atDate: atDate);
+
   /// Recommended minimum inter-puff session interval in minutes
   int get targetIntervalMinutes => quitPlan.calculateTargetIntervalMinutes();
+
+  /// Recommended minimum inter-puff session interval in minutes at a specific date
+  int targetIntervalMinutesAt(DateTime atDate) =>
+      quitPlan.calculateTargetIntervalMinutes(atDate: atDate);
 
   bool get hasCompletedOnboarding {
     return baselinePuffsPerDay != null && yearsSmokedOrVaped != null;

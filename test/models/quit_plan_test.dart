@@ -193,8 +193,8 @@ void main() {
       );
 
       expect(profile.quitPlan.strategyType, QuitStrategyType.gradualReduction);
-      expect(profile.effectiveDailyGoal, 20); // Week 1 ceiling
-      expect(profile.targetIntervalMinutes, 48);
+      expect(profile.effectiveDailyGoalAt(DateTime(2026, 11, 2)), 20); // Week 1 ceiling
+      expect(profile.targetIntervalMinutesAt(DateTime(2026, 11, 2)), 48);
 
       // JSON roundtrip
       final json = profile.toJson();
@@ -203,7 +203,7 @@ void main() {
 
       final restored = UserProfile.fromJson(json);
       expect(restored.quitStrategy, 'gradual_reduction');
-      expect(restored.effectiveDailyGoal, 20);
+      expect(restored.effectiveDailyGoalAt(DateTime(2026, 11, 2)), 20);
 
       // Base JSON for legacy schema fallback excludes quit plan fields
       final baseJson = profile.toBaseJson();
