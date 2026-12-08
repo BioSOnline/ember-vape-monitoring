@@ -14,6 +14,9 @@ import 'package:ember/widgets/auth_wrapper.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  final themeProvider = ThemeProvider(loadOnInit: false);
+  await themeProvider.loadSavedTheme();
+
   try {
     await dotenv.load(fileName: '.env');
     Logger.info('Environment variables loaded');
@@ -26,16 +29,16 @@ void main() async {
     unawaited(PuffDetectionService().initialize());
 
     runApp(
-      ChangeNotifierProvider(
-        create: (_) => ThemeProvider(),
+      ChangeNotifierProvider.value(
+        value: themeProvider,
         child: const EmberApp(),
       ),
     );
   } catch (e, stackTrace) {
     Logger.error('Error during app initialization', error: e, stackTrace: stackTrace);
     runApp(
-      ChangeNotifierProvider(
-        create: (_) => ThemeProvider(),
+      ChangeNotifierProvider.value(
+        value: themeProvider,
         child: const EmberApp(),
       ),
     );
