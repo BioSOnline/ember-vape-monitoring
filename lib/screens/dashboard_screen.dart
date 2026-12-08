@@ -71,6 +71,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         );
       }
 
+      if (!mounted) return;
       setState(() {
         _todayCount = todayCount;
         _profile = profile;
@@ -81,6 +82,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _loading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _loading = false;

@@ -37,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _loading = true);
     final count = await _supabaseService.getTodayPuffCount();
     final profile = await _supabaseService.getUserProfile();
+    if (!mounted) return;
     setState(() {
       _todayPuffCount = count;
       _profile = profile;
@@ -65,10 +66,26 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadTodayStats();
   }
 
+  Future<void> _openDashboard() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const DashboardScreen()),
+    );
+    if (mounted) _loadTodayStats();
+  }
+
+  Future<void> _openRelief() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ReliefScreen()),
+    );
+    if (mounted) _loadTodayStats();
+  }
+
   void _openProfile() {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const ProfileScreen()),
-    ).then((_) => _loadTodayStats());
+    ).then((_) {
+      if (mounted) _loadTodayStats();
+    });
   }
 
   @override
@@ -456,11 +473,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 gradient: const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF34D399)]),
                 title: 'View Dashboard',
                 subtitle: 'Analytics, 7-day trends, and risk assessment',
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const DashboardScreen()),
-                  );
-                },
+                onTap: _openDashboard,
               ),
               const SizedBox(height: 12),
 
@@ -478,11 +491,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 gradient: const LinearGradient(colors: [Color(0xFFEC4899), Color(0xFFF472B6)]),
                 title: 'Craving Relief',
                 subtitle: 'Breathing exercises, timers, and coping tools',
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ReliefScreen()),
-                  );
-                },
+                onTap: _openRelief,
               ),
             ],
           ),
