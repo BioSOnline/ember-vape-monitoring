@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
+import 'package:ember/core/constants/app_constants.dart';
 import 'package:ember/core/theme/app_theme.dart';
 import 'package:ember/models/addiction_score.dart';
 import 'package:ember/models/puff_event.dart';
@@ -209,8 +210,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           final event = _rangeEvents[index];
                           final formattedTime = DateFormat('EEE, MMM d • h:mm:ss a').format(event.detectedAt);
                           
-                          final isManual = event.inputMode == 'manual';
-                          final isVideo = event.inputMode == 'video';
+                          final isManual = event.inputMode == AppConstants.inputModeManual;
+                          final isVideo = event.inputMode == AppConstants.inputModeVideoUpload ||
+                              event.inputMode == 'video';
                           final modeColor = isManual
                               ? const Color(0xFF8B5CF6)
                               : isVideo
@@ -247,7 +249,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    event.inputMode.toUpperCase(),
+                                    event.inputMode.replaceAll('_', ' ').toUpperCase(),
                                     style: TextStyle(
                                       color: modeColor,
                                       fontSize: 10,

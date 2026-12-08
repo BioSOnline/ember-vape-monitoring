@@ -432,7 +432,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                '${_videoDurationSeconds!.toStringAsFixed(1)}s (2 FPS)',
+                                '${_videoDurationSeconds!.toStringAsFixed(1)}s (${VideoDemoDetectionService.analysisFps} FPS)',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
