@@ -27,7 +27,7 @@ class MLService {
       }
 
       final features = _extractAddictionFeatures(puffEvents, sessions);
-      final score = _runDecisionTree(features);
+      final score = _runDecisionTree(features, userId: userId);
 
       Logger.info('Addiction score: ${score.level} (${score.scoreValue})');
       return score;
@@ -91,7 +91,10 @@ class MLService {
     };
   }
 
-  AddictionScore _runDecisionTree(Map<String, double> features) {
+  AddictionScore _runDecisionTree(
+    Map<String, double> features, {
+    required String userId,
+  }) {
     final dailyPuffs = features['daily_puff_count']!;
     final nightRatio = features['night_puff_ratio']!;
     final interval = features['avg_inter_puff_interval']!;
@@ -116,7 +119,7 @@ class MLService {
 
     return AddictionScore(
       id: _uuid.v4(),
-      userId: '', // Caller is responsible for setting the userId before persisting.
+      userId: userId,
       scoredAt: DateTime.now(),
       level: level,
       scoreValue: scoreValue.clamp(0, 100),

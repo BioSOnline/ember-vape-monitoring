@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
+import 'package:ember/core/config/supabase_config.dart';
 import 'package:ember/core/constants/app_constants.dart';
 import 'package:ember/core/theme/app_theme.dart';
 import 'package:ember/models/addiction_score.dart';
@@ -59,9 +60,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       final todayCount = await todayF;
       final profile = await profileF;
-      final score = await scoreF;
+      var score = await scoreF;
       final rangeEvents = await eventsF;
       final sessions = await sessionsF;
+
+      final userId = SupabaseConfig.currentUserId;
+      if (rangeEvents.isNotEmpty) {
+        final computedScore = await MLService().calculateAddictionScore(
+          userId: userId ?? '',
+          puffEvents: rangeEvents,
+          sessions: sessions,
+        );
+        if (computedScore != null) {
+          final shouldPersist = userId != null &&
+              (score == null ||
+                  score.scoredAt.year != now.year ||
+                  score.scoredAt.month != now.month ||
+                  score.scoredAt.day != now.day ||
+                  score.level != computedScore.level ||
+                  (score.scoreValue - computedScore.scoreValue).abs() >= 1.0);
+          score = computedScore;
+          if (shouldPersist) {
+            await _service.insertAddictionScore(computedScore);
+          }
+        }
+      }
 
       int? nextCraving;
       if (rangeEvents.length >= 2 && sessions.isNotEmpty) {
