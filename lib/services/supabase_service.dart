@@ -172,6 +172,25 @@ class SupabaseService {
     }
   }
 
+  Future<bool> deletePuffEvent(String eventId) async {
+    try {
+      final userId = SupabaseConfig.currentUserId;
+      if (userId == null) return false;
+
+      await SupabaseConfig.client
+          .from('puff_events')
+          .delete()
+          .eq('id', eventId)
+          .eq('user_id', userId)
+          .timeout(const Duration(seconds: 4));
+      Logger.info('Puff event deleted: $eventId');
+      return true;
+    } catch (e, stackTrace) {
+      Logger.error('Failed to delete puff event', error: e, stackTrace: stackTrace);
+      return false;
+    }
+  }
+
   Future<List<PuffEvent>> getPuffEvents({
     required DateTime startDate,
     required DateTime endDate,

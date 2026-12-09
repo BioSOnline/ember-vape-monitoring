@@ -167,147 +167,177 @@ class _DashboardScreenState extends State<DashboardScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.72,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top drag grabber
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.72,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Puff Log History',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                  // Top drag grabber
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white24 : Colors.grey[300],
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                      Text(
-                        '${_rangeEvents.length} recorded events in past $_selectedTimeframeDays days',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: isDark ? Colors.white60 : Colors.grey[600],
-                            ),
+                    ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Puff Log History',
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                          Text(
+                            '${_rangeEvents.length} recorded events in past $_selectedTimeframeDays days',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: isDark ? Colors.white60 : Colors.grey[600],
+                                ),
+                          ),
+                        ],
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(context),
                       ),
                     ],
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: _rangeEvents.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.smoke_free_rounded, size: 48, color: Colors.grey[400]),
-                            const SizedBox(height: 12),
-                            Text(
-                              'No puff events recorded in this window.',
-                              style: TextStyle(color: Colors.grey[500], fontWeight: FontWeight.w500),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.separated(
-                        itemCount: _rangeEvents.length,
-                        separatorBuilder: (context, index) => const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          final event = _rangeEvents[index];
-                          final formattedTime = DateFormat('EEE, MMM d • h:mm:ss a').format(event.detectedAt);
-                          
-                          final isManual = event.inputMode == AppConstants.inputModeManual;
-                          final isVideo = event.inputMode == AppConstants.inputModeVideoUpload ||
-                              event.inputMode == 'video';
-                          final modeColor = isManual
-                              ? const Color(0xFF8B5CF6)
-                              : isVideo
-                                  ? const Color(0xFF3B82F6)
-                                  : AppTheme.primaryColor;
-                          final modeIcon = isManual
-                              ? Icons.edit_note_rounded
-                              : isVideo
-                                  ? Icons.video_file_outlined
-                                  : Icons.camera_alt_rounded;
-
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                            leading: Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: modeColor.withValues(alpha: 0.12),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(modeIcon, color: modeColor, size: 20),
-                            ),
-                            title: Text(
-                              formattedTime,
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                            ),
-                            subtitle: Row(
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: _rangeEvents.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  margin: const EdgeInsets.only(top: 2),
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color: modeColor.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    event.inputMode.replaceAll('_', ' ').toUpperCase(),
-                                    style: TextStyle(
-                                      color: modeColor,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
+                                Icon(Icons.smoke_free_rounded, size: 48, color: Colors.grey[400]),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'No puff events recorded in this window.',
+                                  style: TextStyle(color: Colors.grey[500], fontWeight: FontWeight.w500),
                                 ),
                               ],
                             ),
-                            trailing: event.confidenceScore != null
-                                ? Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: Colors.green.withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      '${(event.confidenceScore! * 100).toInt()}% conf',
-                                      style: const TextStyle(
-                                        color: Colors.green,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
+                          )
+                        : ListView.separated(
+                            itemCount: _rangeEvents.length,
+                            separatorBuilder: (context, index) => const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final event = _rangeEvents[index];
+                              final formattedTime = DateFormat('EEE, MMM d • h:mm:ss a').format(event.detectedAt);
+
+                              final isManual = event.inputMode == AppConstants.inputModeManual;
+                              final isVideo = event.inputMode == AppConstants.inputModeVideoUpload ||
+                                  event.inputMode == 'video';
+                              final modeColor = isManual
+                                  ? const Color(0xFF8B5CF6)
+                                  : isVideo
+                                      ? const Color(0xFF3B82F6)
+                                      : AppTheme.primaryColor;
+                              final modeIcon = isManual
+                                  ? Icons.edit_note_rounded
+                                  : isVideo
+                                      ? Icons.video_file_outlined
+                                      : Icons.camera_alt_rounded;
+
+                              return ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                leading: Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: modeColor.withValues(alpha: 0.12),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(modeIcon, color: modeColor, size: 20),
+                                ),
+                                title: Text(
+                                  formattedTime,
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                ),
+                                subtitle: Row(
+                                  children: [
+                                    Container(
+                                      margin: const EdgeInsets.only(top: 2),
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: modeColor.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        event.inputMode.replaceAll('_', ' ').toUpperCase(),
+                                        style: TextStyle(
+                                          color: modeColor,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 0.5,
+                                        ),
                                       ),
                                     ),
-                                  )
-                                : null,
-                          );
-                        },
-                      ),
+                                  ],
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (event.confidenceScore != null)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: Colors.green.withValues(alpha: 0.1),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          '${(event.confidenceScore! * 100).toInt()}% conf',
+                                          style: const TextStyle(
+                                            color: Colors.green,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline, size: 19),
+                                      color: Colors.grey[500],
+                                      tooltip: 'Delete puff log',
+                                      onPressed: () async {
+                                        final deleted = await _service.deletePuffEvent(event.id);
+                                        if (!context.mounted) return;
+                                        if (deleted) {
+                                          setSheetState(() {
+                                            _rangeEvents.removeWhere((e) => e.id == event.id);
+                                          });
+                                          if (mounted) _load();
+                                        } else {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('Could not delete puff log.'),
+                                              backgroundColor: AppTheme.highRiskColor,
+                                            ),
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
