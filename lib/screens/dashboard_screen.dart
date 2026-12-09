@@ -10,6 +10,7 @@ import 'package:ember/models/session.dart';
 import 'package:ember/models/user_profile.dart';
 import 'package:ember/models/quit_plan.dart';
 import 'package:ember/services/ml_service.dart';
+import 'package:ember/services/notification_service.dart';
 import 'package:ember/services/supabase_service.dart';
 import 'package:ember/widgets/mindful_reminder_quotes_card.dart';
 import 'package:ember/widgets/theme_toggle_widget.dart';
@@ -92,6 +93,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           puffEvents: rangeEvents,
           sessions: sessions,
         );
+        if (nextCraving != null && nextCraving < 15) {
+          await NotificationService().showCravingAlert(
+            predictedMinutes: nextCraving,
+          );
+        }
       }
 
       if (!mounted) return;

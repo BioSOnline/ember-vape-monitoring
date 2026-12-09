@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:ember/core/theme/app_theme.dart';
 import 'package:ember/services/supabase_service.dart';
 import 'package:ember/services/auth_service.dart';
+import 'package:ember/services/notification_service.dart';
 import 'package:ember/models/user_profile.dart';
 import 'package:ember/models/quit_plan.dart';
 import 'package:ember/screens/home_screen.dart';
@@ -63,6 +64,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       final success = await _supabaseService.upsertUserProfile(profile);
 
       if (success && mounted) {
+        await NotificationService().requestPermissions();
+        if (!mounted) return;
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const HomeScreen()),
           (route) => false,

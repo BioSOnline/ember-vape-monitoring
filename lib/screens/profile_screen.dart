@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ember/core/theme/app_theme.dart';
 import 'package:ember/models/user_profile.dart';
 import 'package:ember/services/auth_service.dart';
+import 'package:ember/services/notification_service.dart';
 import 'package:ember/services/supabase_service.dart';
 import 'package:ember/widgets/theme_toggle_widget.dart';
 import 'package:ember/widgets/quit_plan_selector_sheet.dart';
@@ -465,7 +466,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         foregroundColor: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
+
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await NotificationService().requestPermissions();
+                        final sent = await NotificationService().showCravingAlert(
+                          predictedMinutes: 10,
+                          bypassCooldown: true,
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              sent
+                                  ? 'Test craving alert sent!'
+                                  : 'Notifications require Android/iOS device support.',
+                            ),
+                            backgroundColor: sent ? AppTheme.lowRiskColor : AppTheme.moderateRiskColor,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.notifications_active_outlined),
+                      label: const Text('Enable & Test Craving Alerts'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
 
                     OutlinedButton.icon(
                       onPressed: () async {
