@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:ember/core/theme/app_theme.dart';
 import 'package:ember/models/user_profile.dart';
 import 'package:ember/services/auth_service.dart';
@@ -145,11 +146,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _confirmAndSignOut() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Logout'),
+        content: const Text('Are you sure you want to logout?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    final navigator = Navigator.of(context);
+    await _authService.signOut();
+    if (navigator.mounted && navigator.canPop()) {
+      navigator.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _authService.currentUser;
     final email = user?.email ?? 'User';
     final initial = email.isNotEmpty ? email[0].toUpperCase() : 'U';
+    final rawId = user?.id ?? '';
+    final shortId = rawId.isEmpty
+        ? 'N/A'
+        : (rawId.length > 8 ? '${rawId.substring(0, 8)}...' : rawId);
     final completion = _profile?.profileCompletionPercentage ?? 0.5;
     final completionPct = (completion * 100).round();
 
@@ -198,7 +233,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Account ID: ${user?.id.substring(0, 8) ?? 'N/A'}...',
+                              'Account ID: $shortId',
                               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: Colors.grey[600],
                                   ),
@@ -361,6 +396,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     TextFormField(
                       controller: _baselinePuffsController,
                       keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Baseline Puffs Per Day',
                         prefixIcon: Icon(Icons.local_fire_department),
@@ -369,7 +405,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       validator: (val) {
                         if (val == null || val.isEmpty) return 'Please enter baseline usage';
-                        if (int.tryParse(val) == null) return 'Enter a valid number';
+                        final parsed = int.tryParse(val);
+                        if (parsed == null || parsed <= 0) return 'Enter a valid positive number';
                         return null;
                       },
                     ),
@@ -378,6 +415,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     TextFormField(
                       controller: _yearsSmokedController,
                       keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Years Vaping / Smoking',
                         prefixIcon: Icon(Icons.history),
@@ -385,7 +423,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       validator: (val) {
                         if (val == null || val.isEmpty) return 'Please enter years';
-                        if (int.tryParse(val) == null) return 'Enter a valid number';
+                        final parsed = int.tryParse(val);
+                        if (parsed == null || parsed < 0 || parsed > 100) {
+                          return 'Enter a valid number (0-100)';
+                        }
                         return null;
                       },
                     ),
@@ -394,12 +435,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     TextFormField(
                       controller: _dailyGoalController,
                       keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Daily Puff Reduction Goal',
                         prefixIcon: Icon(Icons.flag),
                         border: OutlineInputBorder(),
                         helperText: 'Target daily max puffs (optional)',
                       ),
+                      validator: (val) {
+                        if (val == null || val.isEmpty) return null;
+                        final parsed = int.tryParse(val);
+                        if (parsed == null || parsed < 0) return 'Enter a valid number';
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 24),
 
@@ -496,11 +544,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 12),
 
                     OutlinedButton.icon(
-                      onPressed: () async {
-                        final navigator = Navigator.of(context);
-                        await _authService.signOut();
-                        navigator.pop();
-                      },
+                      onPressed: _confirmAndSignOut,
                       icon: const Icon(Icons.logout, color: Colors.red),
                       label: const Text('Logout Account', style: TextStyle(color: Colors.red)),
                       style: OutlinedButton.styleFrom(
