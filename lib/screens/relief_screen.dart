@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ember/core/theme/app_theme.dart';
 import 'package:ember/widgets/theme_toggle_widget.dart';
 
@@ -135,15 +137,17 @@ class _BreathingExerciseCard extends StatefulWidget {
 class _BreathingExerciseCardState extends State<_BreathingExerciseCard>
     with SingleTickerProviderStateMixin {
   bool _isActive = false;
+  bool _use478Mode = false;
   String _phase = 'Breathe In';
+  int _phaseSecondsLeft = 4;
   int _cycleCount = 0;
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
-  Timer? _phaseTimer;
+  Timer? _countdownTimer;
 
-  static const _breatheInDuration = 4;
-  static const _holdDuration = 4;
-  static const _breatheOutDuration = 6;
+  int get _breatheInDuration => 4;
+  int get _holdDuration => _use478Mode ? 7 : 4;
+  int get _breatheOutDuration => _use478Mode ? 8 : 6;
   static const _totalCycles = 4;
 
   @override
@@ -160,7 +164,7 @@ class _BreathingExerciseCardState extends State<_BreathingExerciseCard>
 
   @override
   void dispose() {
-    _phaseTimer?.cancel();
+    _countdownTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -170,55 +174,69 @@ class _BreathingExerciseCardState extends State<_BreathingExerciseCard>
       _isActive = true;
       _cycleCount = 0;
     });
-    _runCycle();
+    _startPhase('Breathe In', _breatheInDuration, forward: true);
   }
 
-  void _runCycle() {
-    if (_cycleCount >= _totalCycles) {
-      _finishExercise();
-      return;
+  void _startPhase(String phaseName, int durationSec, {bool? forward}) {
+    _countdownTimer?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _phase = phaseName;
+      _phaseSecondsLeft = durationSec;
+    });
+
+    if (forward == true) {
+      _controller.duration = Duration(seconds: durationSec);
+      _controller.forward(from: 0);
+    } else if (forward == false) {
+      _controller.duration = Duration(seconds: durationSec);
+      _controller.reverse();
     }
 
-    // Phase 1: Breathe In
-    if (!mounted) return;
-    setState(() => _phase = 'Breathe In');
-    _controller.duration = const Duration(seconds: _breatheInDuration);
-    _controller.forward(from: 0);
-
-    _phaseTimer = Timer(const Duration(seconds: _breatheInDuration), () {
-      if (!mounted) return;
-      // Phase 2: Hold
-      setState(() => _phase = 'Hold Breath');
-      _phaseTimer = Timer(const Duration(seconds: _holdDuration), () {
-        if (!mounted) return;
-        // Phase 3: Breathe Out
-        setState(() => _phase = 'Breathe Out Slowly');
-        _controller.duration = const Duration(seconds: _breatheOutDuration);
-        _controller.reverse();
-
-        _phaseTimer = Timer(const Duration(seconds: _breatheOutDuration), () {
-          if (!mounted) return;
-          setState(() => _cycleCount++);
-          _runCycle();
-        });
-      });
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_phaseSecondsLeft > 1) {
+        setState(() => _phaseSecondsLeft--);
+        return;
+      }
+      timer.cancel();
+      if (_phase == 'Breathe In') {
+        _startPhase('Hold Breath', _holdDuration);
+      } else if (_phase == 'Hold Breath') {
+        _startPhase('Breathe Out Slowly', _breatheOutDuration, forward: false);
+      } else {
+        final nextCycle = _cycleCount + 1;
+        if (nextCycle >= _totalCycles) {
+          _finishExercise();
+        } else {
+          setState(() => _cycleCount = nextCycle);
+          _startPhase('Breathe In', _breatheInDuration, forward: true);
+        }
+      }
     });
   }
 
   void _finishExercise() {
-    _phaseTimer?.cancel();
+    _countdownTimer?.cancel();
     _controller.stop();
     _controller.reset();
+    try {
+      HapticFeedback.mediumImpact();
+    } catch (_) {}
     if (mounted) {
       setState(() {
         _isActive = false;
         _phase = 'Breathe In';
+        _phaseSecondsLeft = _breatheInDuration;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Great job! You completed 4 box breathing cycles 🎉',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            'Great job! You completed $_totalCycles ${_use478Mode ? '4-7-8' : 'box'} breathing cycles 🎉',
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
           backgroundColor: AppTheme.lowRiskColor,
           behavior: SnackBarBehavior.floating,
@@ -228,13 +246,14 @@ class _BreathingExerciseCardState extends State<_BreathingExerciseCard>
   }
 
   void _stopExercise() {
-    _phaseTimer?.cancel();
+    _countdownTimer?.cancel();
     _controller.stop();
     _controller.reset();
     if (mounted) {
       setState(() {
         _isActive = false;
         _phase = 'Breathe In';
+        _phaseSecondsLeft = _breatheInDuration;
         _cycleCount = 0;
       });
     }
@@ -267,7 +286,7 @@ class _BreathingExerciseCardState extends State<_BreathingExerciseCard>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '4-4-6 Box Breathing',
+                        _use478Mode ? '4-7-8 Relaxing Breath' : '4-4-6 Box Breathing',
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
@@ -347,14 +366,36 @@ class _BreathingExerciseCardState extends State<_BreathingExerciseCard>
                             child: Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(8),
-                                child: Text(
-                                  _phase,
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                        color: AppTheme.secondaryColor,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13,
-                                      ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: SizedBox(
+                                    width: 92,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          _phase,
+                                          textAlign: TextAlign.center,
+                                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                                color: AppTheme.secondaryColor,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 12,
+                                                height: 1.15,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${_phaseSecondsLeft}s',
+                                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                                color: AppTheme.secondaryColor,
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 15,
+                                                fontFeatures: const [FontFeature.tabularFigures()],
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -397,21 +438,51 @@ class _BreathingExerciseCardState extends State<_BreathingExerciseCard>
               ),
             ] else ...[
               Text(
-                'Inhale for 4 seconds, gently hold for 4, and exhale for 6. Just 4 cycles slow your heart rate and trigger your parasympathetic relaxation response.',
+                'Inhale for $_breatheInDuration seconds, gently hold for $_holdDuration, and exhale for $_breatheOutDuration. Just $_totalCycles cycles slow your heart rate and trigger your parasympathetic relaxation response.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: cs.onSurfaceVariant,
                       height: 1.4,
                     ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    label: const Text('4-4-6 Pattern'),
+                    selected: !_use478Mode,
+                    onSelected: (_) => setState(() => _use478Mode = false),
+                    selectedColor: AppTheme.secondaryColor.withValues(alpha: 0.2),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      color: !_use478Mode ? AppTheme.secondaryColor : cs.onSurfaceVariant,
+                      fontWeight: !_use478Mode ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    label: const Text('4-7-8 Pattern'),
+                    selected: _use478Mode,
+                    onSelected: (_) => setState(() => _use478Mode = true),
+                    selectedColor: AppTheme.secondaryColor.withValues(alpha: 0.2),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      color: _use478Mode ? AppTheme.secondaryColor : cs.onSurfaceVariant,
+                      fontWeight: _use478Mode ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: _startExercise,
                   icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text(
-                    'Begin Box Breathing',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  label: Text(
+                    _use478Mode ? 'Begin 4-7-8 Breathing' : 'Begin Box Breathing',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.secondaryColor,
@@ -447,7 +518,7 @@ class _DelayTimerCardState extends State<_DelayTimerCard> {
   bool _isPaused = false;
   Timer? _timer;
 
-  final List<int> _presetOptions = [3, 5, 10];
+  final List<int> _presetOptions = [3, 5, 10, 15];
 
   @override
   void dispose() {
@@ -481,6 +552,9 @@ class _DelayTimerCardState extends State<_DelayTimerCard> {
       }
       if (_secondsLeft <= 1) {
         timer.cancel();
+        try {
+          HapticFeedback.mediumImpact();
+        } catch (_) {}
         setState(() {
           _isRunning = false;
           _isPaused = false;
@@ -714,6 +788,41 @@ class _CopingStrategiesList extends StatefulWidget {
 class _CopingStrategiesListState extends State<_CopingStrategiesList> {
   final Set<String> _completedIds = {};
 
+  String get _todayPrefKey {
+    final now = DateTime.now();
+    final y = now.year.toString().padLeft(4, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return 'coping_completed_$y-$m-$d';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadCompletedStrategies());
+  }
+
+  Future<void> _loadCompletedStrategies() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_todayPrefKey);
+      if (saved != null && mounted) {
+        setState(() {
+          _completedIds
+            ..clear()
+            ..addAll(saved);
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveCompletedStrategies() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_todayPrefKey, _completedIds.toList());
+    } catch (_) {}
+  }
+
   static const _strategies = [
     _Strategy(
       id: 'water',
@@ -778,6 +887,7 @@ class _CopingStrategiesListState extends State<_CopingStrategiesList> {
         );
       }
     });
+    unawaited(_saveCompletedStrategies());
   }
 
   @override
