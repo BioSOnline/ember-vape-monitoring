@@ -159,15 +159,20 @@ class SupabaseService {
   }
 
   Future<bool> insertPuffEvent(PuffEvent event) async {
+    return insertPuffEvents([event]);
+  }
+
+  Future<bool> insertPuffEvents(List<PuffEvent> events) async {
+    if (events.isEmpty) return true;
     try {
       await SupabaseConfig.client
           .from('puff_events')
-          .insert(event.toJson())
-          .timeout(const Duration(seconds: 4));
-      Logger.info('Puff event inserted: ${event.id}');
+          .insert(events.map((e) => e.toJson()).toList())
+          .timeout(const Duration(seconds: 5));
+      Logger.info('${events.length} puff event(s) inserted');
       return true;
     } catch (e, stackTrace) {
-      Logger.error('Failed to insert puff event', error: e, stackTrace: stackTrace);
+      Logger.error('Failed to insert puff event(s)', error: e, stackTrace: stackTrace);
       return false;
     }
   }

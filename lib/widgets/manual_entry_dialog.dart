@@ -46,17 +46,16 @@ class _ManualEntryDialogState extends State<ManualEntryDialog> {
     setState(() => _submitting = true);
 
     try {
-      bool success = true;
-      for (int i = 0; i < _count; i++) {
-        final event = PuffEvent(
+      final events = List.generate(
+        _count,
+        (i) => PuffEvent(
           id: _uuid.v4(),
           userId: userId,
           detectedAt: _selectedTime.add(Duration(seconds: i)),
           inputMode: AppConstants.inputModeManual,
-        );
-        final inserted = await _service.insertPuffEvent(event);
-        if (!inserted) success = false;
-      }
+        ),
+      );
+      final success = await _service.insertPuffEvents(events);
 
       if (mounted) {
         if (success) {
@@ -107,14 +106,26 @@ class _ManualEntryDialogState extends State<ManualEntryDialog> {
 
     if (pickedTime == null || !mounted) return;
 
-    setState(() {
-      _selectedTime = DateTime(
-        pickedDate.year,
-        pickedDate.month,
-        pickedDate.day,
-        pickedTime.hour,
-        pickedTime.minute,
+    final now = DateTime.now();
+    var candidate = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+    if (candidate.isAfter(now)) {
+      candidate = now;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Future timestamp adjusted to current time'),
+          duration: Duration(seconds: 2),
+        ),
       );
+    }
+
+    setState(() {
+      _selectedTime = candidate;
     });
   }
 
@@ -184,6 +195,24 @@ class _ManualEntryDialogState extends State<ManualEntryDialog> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: [1, 3, 5, 10].map((preset) {
+              final selected = _count == preset;
+              return ChoiceChip(
+                label: Text('+$preset'),
+                selected: selected,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => setState(() => _count = preset),
+                selectedColor: AppTheme.primaryColor.withValues(alpha: 0.2),
+                labelStyle: TextStyle(
+                  color: selected ? AppTheme.primaryColor : cs.onSurface,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                ),
+              );
+            }).toList(),
+          ),
           const SizedBox(height: 16),
 
           // Time Selector
@@ -200,20 +229,29 @@ class _ManualEntryDialogState extends State<ManualEntryDialog> {
                 children: [
                   const Icon(Icons.access_time, size: 20, color: AppTheme.primaryColor),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Timestamp',
-                        style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.6)),
-                      ),
-                      Text(
-                        '${_selectedTime.day}/${_selectedTime.month}/${_selectedTime.year} at ${TimeOfDay.fromDateTime(_selectedTime).format(context)}',
-                        style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Timestamp',
+                          style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.6)),
+                        ),
+                        Text(
+                          '${_selectedTime.day}/${_selectedTime.month}/${_selectedTime.year} at ${TimeOfDay.fromDateTime(_selectedTime).format(context)}',
+                          style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
                   ),
-                  const Spacer(),
+                  TextButton(
+                    onPressed: () => setState(() => _selectedTime = DateTime.now()),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text('Now'),
+                  ),
                   const Icon(Icons.edit, size: 16, color: Colors.grey),
                 ],
               ),
